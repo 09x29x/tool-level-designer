@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "name": "near_miss_win",
+  "seed": 12345,
+  "rescueTriggerAt": 4,
+  "rescueBudget": 2,
+  "allowLose": false,
+  "pushTarget": "projected",
+  "phases": [
+    { "until": 0.3, "slotBand": [0, 1], "rescue": "off" },
+    { "until": 0.55, "slotBand": [2, 3], "rescue": "off" },
+    { "until": 0.8, "slotBand": [3, 4], "rescue": "off" },
+    { "until": 1.0, "slotBand": [0, 2], "rescue": "auto" }
+  ]
+}

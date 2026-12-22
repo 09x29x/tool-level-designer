@@ -1,0 +1,12 @@
+{
+  "enabled": true,
+  "name": "easy_win",
+  "seed": 10001,
+  "rescueTriggerAt": 4,
+  "rescueBudget": -1,
+  "allowLose": false,
+  "pushTarget": "projected",
+  "phases": [
+    { "until": 1.0, "slotBand": [0, 1], "rescue": "auto" }
+  ]
+}

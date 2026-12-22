@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level Designer — Scenario Director</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f6f9;
+  --card: #ffffff;
+  --inset: #f8f9fc;
+  --line: #e8ebf1;
+  --line2: #d6dbe4;
+  --text: #17203a;
+  --muted: #5d6a82;
+  --faint: #8b95a7;
+  --brand: #4f46e5;
+  --brand2: #7261f0;
+  --brand-soft: #f2f1fe;
+  --good: #0e9373;
+  --good-soft: #e9f9f2;
+  --warn: #b25e09;
+  --warn-soft: #fdf5e7;
+  --bad: #d92d20;
+  --bad-soft: #fdf0ef;
+  --font: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  --shadow-sm: 0 1px 2px rgba(23, 32, 58, .05);
+  --shadow-md: 0 1px 3px rgba(23, 32, 58, .06), 0 6px 20px -6px rgba(23, 32, 58, .08);
+  --shadow-lg: 0 12px 36px -10px rgba(23, 32, 58, .22);
+}
+* { box-sizing: border-box; }
+html { scrollbar-color: #cfd5e0 #f5f6f9; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 14px/1.55 var(--font);
+  background-image: radial-gradient(900px 380px at 15% -8%, rgba(79,70,229,.05), transparent 60%),
+                    radial-gradient(760px 340px at 88% -6%, rgba(14,147,115,.04), transparent 55%);
+  -webkit-font-smoothing: antialiased;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #cfd5e0; border-radius: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+b { font-weight: 600; }
+code { font-family: var(--mono); font-size: 12px; color: #4c566d; background: #f0f2f6; padding: 1px 5px; border-radius: 4px; }
+
+/* ── Topbar ─────────────────────────────── */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  padding: 13px 28px;
+  background: rgba(255,255,255,.85); backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand .mark {
+  width: 38px; height: 38px; border-radius: 11px; flex: none;
+  background: linear-gradient(135deg, var(--brand), var(--brand2));
+  display: grid; place-items: center;
+  box-shadow: 0 4px 14px rgba(79,70,229,.28);
+}
+.brand h1 { margin: 0; font-size: 15.5px; font-weight: 700; letter-spacing: -.01em; }
+.brand .sub { font-size: 12px; color: var(--faint); margin-top: -1px; }
+.topbar .spacer { flex: 1; }
+.chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--muted);
+  background: var(--card); border: 1px solid var(--line); border-radius: 999px;
+  padding: 5px 13px; box-shadow: var(--shadow-sm);
+}
+.chip b { color: var(--good); font-weight: 600; }
+.chip.warned, .chip.warned b { color: var(--warn); }
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.chip.warned .dot { background: #e79009; }
+
+/* ── Tabs ───────────────────────────────── */
+.tabs-wrap { max-width: 1320px; margin: 0 auto; padding: 18px 28px 0; }
+.tabs {
+  display: inline-flex; gap: 2px; padding: 4px;
+  background: #eaecf2; border-radius: 12px;
+}
+.tabs button {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: transparent; color: var(--muted);
+  border: none; border-radius: 9px;
+  padding: 8px 16px; font: 500 13.5px var(--font); cursor: pointer;
+  transition: all .15s;
+}
+.tabs button:hover { color: var(--text); }
+.tabs button.active {
+  color: var(--text); background: var(--card); font-weight: 600;
+  box-shadow: var(--shadow-sm), 0 2px 6px rgba(23,32,58,.06);
+}
+.tabs button.active svg { color: var(--brand); }
+.tabs svg { width: 15px; height: 15px; }
+
+main { max-width: 1320px; margin: 0 auto; padding: 18px 28px 90px; }
+section.tab { display: none; animation: fadein .18s ease; }
+section.tab.active { display: block; }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ── Cards & steps ──────────────────────── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line); border-radius: 16px;
+  padding: 22px 24px; margin-bottom: 16px;
+  box-shadow: var(--shadow-md);
+}
+.step-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 18px; }
+.step-num {
+  width: 27px; height: 27px; flex: none; border-radius: 9px; margin-top: 1px;
+  background: linear-gradient(135deg, var(--brand), var(--brand2));
+  color: #fff; font: 700 13px var(--font);
+  display: grid; place-items: center;
+  box-shadow: 0 3px 8px rgba(79,70,229,.3);
+}
+.step-head h2 { margin: 0; font-size: 15.5px; font-weight: 700; letter-spacing: -.01em; }
+.step-head p { margin: 3px 0 0; font-size: 12.5px; color: var(--muted); }
+h3 { font-size: 13.5px; margin: 18px 0 9px; font-weight: 600; }
+
+/* ── Fields ─────────────────────────────── */
+.row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 5px; position: relative; }
+.field > label {
+  font-size: 11px; font-weight: 600; color: var(--faint);
+  text-transform: uppercase; letter-spacing: .06em;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.q {
+  width: 13px; height: 13px; border-radius: 50%; flex: none; display: inline-grid; place-items: center;
+  background: #e6e9f0; color: var(--faint);
+  font: 600 9px/1 var(--font); cursor: help;
+}
+input[type=text], input[type=number], select, textarea {
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--line2); border-radius: 9px;
+  padding: 8px 11px; font: 500 13px var(--mono);
+  min-width: 72px; transition: border-color .15s, box-shadow .15s;
+  box-shadow: var(--shadow-sm);
+}
+select { font-family: var(--font); }
+input:hover, select:hover, textarea:hover { border-color: #b9c1cf; }
+input:focus, select:focus, textarea:focus {
+  outline: none; border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(79,70,229,.13);
+}
+textarea { width: 100%; font-size: 12px; line-height: 1.6; }
+.kv { color: var(--muted); font-size: 12.5px; }
+.kv b { color: var(--text); }
+.hint { color: var(--faint); font-size: 12px; margin: 8px 0 0; }
+
+/* ── Buttons ────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  border-radius: 10px; padding: 9px 20px;
+  font: 600 13.5px var(--font); cursor: pointer;
+  border: 1px solid transparent; transition: all .15s;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary {
+  background: linear-gradient(135deg, var(--brand), var(--brand2)); color: #fff;
+  box-shadow: 0 1px 2px rgba(23,32,58,.1), 0 4px 14px rgba(79,70,229,.3);
+}
+.btn-primary:hover:not(:disabled) { filter: brightness(1.06); box-shadow: 0 2px 4px rgba(23,32,58,.1), 0 6px 20px rgba(79,70,229,.4); transform: translateY(-1px); }
+.btn-ghost { background: var(--card); color: #3d4a66; border-color: var(--line2); box-shadow: var(--shadow-sm); }
+.btn-ghost:hover:not(:disabled) { border-color: #adb6c6; background: #fbfcfe; }
+.btn-ghost.danger { color: var(--bad); }
+.btn-ghost.danger:hover { border-color: #f3b8b2; background: var(--bad-soft); }
+.btn .spin {
+  width: 13px; height: 13px; border-radius: 50%; flex: none; display: none;
+  border: 2px solid rgba(255,255,255,.4); border-top-color: #fff;
+  animation: rot .7s linear infinite;
+}
+.btn.loading .spin { display: inline-block; }
+@keyframes rot { to { transform: rotate(360deg); } }
+
+/* ── Generator chooser ──────────────────── */
+.gen-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+@media (max-width: 920px) { .gen-grid { grid-template-columns: 1fr; } }
+.gen-opt { position: relative; cursor: pointer; }
+.gen-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.gen-opt .box {
+  height: 100%; border: 1px solid var(--line2); border-radius: 12px;
+  background: var(--card); padding: 15px 17px; transition: all .15s;
+  box-shadow: var(--shadow-sm);
+}
+.gen-opt:hover .box { border-color: #b3bccb; transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.gen-opt input:checked + .box {
+  border-color: var(--brand);
+  background: linear-gradient(180deg, var(--brand-soft), #fbfbff);
+  box-shadow: 0 0 0 3px rgba(79,70,229,.12), var(--shadow-md);
+}
+.gen-opt .t { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; margin-bottom: 5px; flex-wrap: wrap; }
+.gen-opt .t .radio {
+  width: 15px; height: 15px; border-radius: 50%; flex: none;
+  border: 2px solid var(--line2); background: var(--card); transition: all .15s;
+}
+.gen-opt input:checked + .box .radio { border-color: var(--brand); background: radial-gradient(circle at center, var(--brand) 0 40%, #fff 45%); }
+.gen-opt .d { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.tag {
+  display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+  border-radius: 6px; padding: 2px 8px; text-transform: uppercase;
+}
+.tag.green { background: var(--good-soft); color: var(--good); }
+.tag.blue { background: #edf2fe; color: #3653d4; }
+.tag.violet { background: var(--brand-soft); color: var(--brand); }
+.params-panel {
+  margin-top: 14px; padding: 15px 17px;
+  background: var(--inset); border: 1px solid var(--line); border-radius: 12px;
+}
+.params-panel .panel-title { font-size: 11px; font-weight: 700; color: var(--faint); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 11px; }
+
+/* ── Chips (toggle) ─────────────────────── */
+.chips-wrap { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip-check { position: relative; cursor: pointer; }
+.chip-check input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-check .c {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 1px solid var(--line2); border-radius: 999px;
+  background: var(--card); color: var(--muted);
+  padding: 6px 14px; font: 500 12.5px var(--mono); transition: all .13s;
+  box-shadow: var(--shadow-sm);
+}
+.chip-check:hover .c { border-color: #adb6c6; color: var(--text); }
+.chip-check input:checked + .c {
+  border-color: rgba(79,70,229,.45); color: #3730a3;
+  background: var(--brand-soft); font-weight: 600;
+}
+.chip-check input:disabled + .c { opacity: .45; cursor: not-allowed; }
+.chip-check .d { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.d-win { background: var(--brand); }
+.d-lose { background: #e79009; }
+.d-err { background: var(--bad); }
+
+/* ── Dropzones ──────────────────────────── */
+.dropzone {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  border: 1.5px dashed var(--line2); border-radius: 12px;
+  padding: 16px; color: var(--faint); font-size: 12.5px;
+  transition: all .15s; text-align: center; background: var(--inset);
+}
+.dropzone svg { width: 17px; height: 17px; opacity: .65; flex: none; }
+.dropzone.over { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
+
+/* ── Pills & badges ─────────────────────── */
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  border-radius: 7px; padding: 2.5px 9px; font: 600 11.5px var(--font);
+  border: 1px solid transparent; max-width: 100%;
+}
+.pill.pass { background: var(--good-soft); color: #077356; border-color: #b6e9d4; }
+.pill.fail { background: var(--bad-soft); color: #b42318; border-color: #f5c6c0; }
+.pill.warn { background: var(--warn-soft); color: #a15207; border-color: #f2ddb0; }
+.pill.info { background: #eef2fe; color: #3f51c8; border-color: #cdd7f8; }
+.pill.neutral { background: #f1f3f7; color: #4a5568; border-color: #dde2ea; }
+
+/* ── Progress ───────────────────────────── */
+.runbar { display: flex; align-items: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+.progress-zone { flex: 1; min-width: 260px; display: none; }
+.progress-zone.on { display: block; }
+.progress { height: 7px; background: #e9ecf2; border-radius: 4px; overflow: hidden; position: relative; }
+.progress > div {
+  height: 100%; width: 0%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--brand), var(--brand2));
+  transition: width .15s; position: relative;
+}
+.progress > div::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+  animation: shimmer 1.4s infinite;
+}
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.statusline { font-size: 12px; color: var(--faint); margin-top: 6px; min-height: 16px; font-family: var(--mono); }
+.statusline.err { color: var(--bad); }
+.statusline.ok { color: var(--good); }
+.statusline.warn { color: var(--warn); }
+
+/* ── Bước 2: tutorial ─────────────── */
+#bo-grid rect[data-cell] { cursor: pointer; }
+.bo-slot { width: 46px; height: 46px; border: 1.5px solid var(--line2); border-radius: 8px; background: var(--card); color: #5d6a82; font: 600 14px var(--mono); cursor: pointer; }
+.bo-slot.on { background: #4f46e5; border-color: #3f37c9; color: #fff; }
+.bo-slot.pre { background: #f59e0b; border-color: #b45309; color: #fff; font-size: 11px; }
+
+/* ── Trình sửa board ─────────────── */
+.be-slot { width: 40px; height: 34px; margin-right: 4px; border: 1.5px solid var(--line2); border-radius: 6px; background: var(--card); color: #344054; font: 600 13px var(--mono); cursor: pointer; }
+.be-slot.prot { outline: 2px dashed #b45309; outline-offset: 1px; }
+.be-slot.swap, .be-slot.sel { box-shadow: 0 0 0 2px #4f46e5; }
+.be-menu { gap: 6px; margin-top: 6px; }
+
+/* ── Tables ─────────────────────────────── */
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 9px 12px; text-align: left; vertical-align: middle; }
+th { color: var(--faint); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+th[data-tip] { cursor: help; text-decoration: underline dotted #c3cad6; text-underline-offset: 3px; }
+tr.selectable { cursor: pointer; }
+tr.selectable:hover td { background: #f7f8fc; }
+tr.selected td { background: var(--brand-soft) !important; box-shadow: inset 2px 0 0 var(--brand); }
+td.num, .mono { font-family: var(--mono); font-size: 12.5px; }
+td.bad { color: var(--bad); font-weight: 600; }
+td.soft { color: var(--warn); font-weight: 600; }
+
+/* ── Xem trước khung ─────────────────────── */
+.preview-wrap {
+  margin-top: 10px; padding: 12px 14px 8px;
+  background: var(--inset); border: 1px solid var(--line); border-radius: 12px;
+}
+.preview-wrap svg { display: block; width: 100%; height: auto; }
+.phase-row { display: flex; align-items: center; gap: 12px; margin-top: 2px; }
+.phase-row input[type=range] {
+  flex: 1; accent-color: var(--brand); height: 20px; cursor: pointer;
+}
+.phase-row .kv { white-space: nowrap; }
+
+/* ── Results ────────────────────────────── */
+.result-block {
+  background: var(--inset); border: 1px solid var(--line); border-radius: 12px;
+  padding: 17px 19px; margin: 12px 0;
+}
+.result-block .rb-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 9px; }
+.result-block .rb-head .name { font: 600 13.5px var(--mono); }
+.verdicts { display: flex; gap: 6px; flex-wrap: wrap; margin: 7px 0; }
+pre.report {
+  background: #fbfcfe; border: 1px solid var(--line); border-radius: 9px;
+  padding: 13px 15px; font: 400 12px/1.65 var(--mono); overflow-x: auto; white-space: pre; color: #3d4a66;
+}
+details summary {
+  cursor: pointer; color: var(--faint); font-size: 12.5px; margin: 9px 0 4px;
+  transition: color .12s; user-select: none;
+}
+details summary:hover { color: var(--brand); }
+details[open] summary { color: var(--brand); }
+.chart-wrap { margin: 12px 0 4px; }
+.chart-title { font-size: 12px; color: var(--faint); margin-bottom: 6px; }
+svg.chart { background: #fdfdff; border: 1px solid var(--line); border-radius: 9px; display: block; max-width: 100%; }
+.legend { font-size: 11.5px; color: var(--faint); display: flex; gap: 16px; margin-top: 7px; flex-wrap: wrap; }
+.legend .k { display: inline-block; width: 16px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+
+/* ── Scenario cards / module table ──────── */
+.scenario-card { margin-bottom: 12px; }
+.scenario-card .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.scenario-card .head .name { font: 600 13.5px var(--mono); }
+.flexspace { flex: 1; }
+.modtable td:first-child { font-family: var(--mono); font-size: 12.5px; }
+.small { font-size: 12px; }
+ul.notes { color: var(--muted); font-size: 12.5px; margin: 0; padding-left: 18px; }
+ul.notes li { margin: 5px 0; }
+.lane-editor { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.lane-editor th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.lane-editor td { padding: 5px 8px; vertical-align: middle; }
+.lane-editor input[type=number] { width: 72px; }
+.lane-editor select { min-width: 120px; }
+.axis-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+@media (max-width: 720px) { .axis-pick { grid-template-columns: 1fr; } }
+
+/* ── Tooltip ────────────────────────────── */
+#tooltip {
+  position: fixed; z-index: 200; max-width: 360px;
+  background: #1e2637; border: 1px solid #303b55; border-radius: 10px;
+  padding: 10px 13px; font-size: 12.5px; line-height: 1.55; color: #dde3ee;
+  box-shadow: var(--shadow-lg); pointer-events: none;
+  opacity: 0; transform: translateY(3px); transition: opacity .13s, transform .13s;
+}
+#tooltip.show { opacity: 1; transform: none; }
+#tooltip b { color: #fff; }
+[data-tip] { cursor: help; }
+button[data-tip], select[data-tip], input[data-tip], label.gen-opt, label.chip-check { cursor: pointer; }
+.grid-size { display:flex; align-items:center; gap:7px }
+.grid-size input { width:66px }
+.grid-size .x { color:var(--muted); font-weight:600 }
+body.basic .adv { display: none !important; }
+.basic-toggle { margin-left: auto; align-self: center; font-size: 13px; display: flex; gap: 6px; align-items: center; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mark">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="8.5" y="3" width="7" height="7" rx="1.5"/></svg>
+    </div>
+    <div>
+      <h1>Level Designer</h1>
+      <div class="sub">Scenario Director · GoodJam Playable Ads</div>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <span class="chip" data-tip="Tool chạy thử bằng đúng code ra quyết định của game. Code game đổi thì cập nhật ở thẻ Code game.">
+    <span class="dot"></span> Code mô phỏng: <b id="stamp-date"></b>
+  </span>
+  <span class="chip" id="stamp-override"></span>
+</header>
+
+<div class="tabs-wrap">
+<nav class="tabs">
+  <button data-tab="generate" class="active">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M18.4 5.6l-2.1 2.1M21 12h-3M5.6 5.6l2.1 2.1M3 12h3M12 21a6 6 0 0 0 6-6c0-3-2-4-2-7H8c0 3-2 4-2 7a6 6 0 0 0 6 6z"/></svg>
+    Tạo level
+  </button>
+  <button data-tab="test">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v5.5L4.7 18a2 2 0 0 0 1.8 3h11a2 2 0 0 0 1.8-3L14 8.5V3"/><path d="M7 15h10"/></svg>
+    Kiểm tra level
+  </button>
+  <button data-tab="scenarios">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    Kịch bản
+  </button>
+  <button data-tab="code">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13 4l-3 16"/></svg>
+    Code game
+  </button>
+  <label class="basic-toggle" data-tip="Chỉ hiện các ô chính: khung, box order, kho id, cách xếp, số lớp, seed, kịch bản. Các ô khác giữ giá trị mặc định (hoặc giá trị đang đặt). Bỏ tick để thấy đủ."><input type="checkbox" id="basic-mode"> Chế độ cơ bản</label>
+</nav>
+</div>
+
+<main>
+
+<!-- ============ THẺ: TẠO LEVEL ============ -->
+<section class="tab active" id="tab-generate">
+
+  <div class="card">
+    <div class="step-head">
+      <div class="step-num">1</div>
+      <div>
+        <h2>Tạo khung</h2>
+        <p>Chọn khung có sẵn, thả file, hoặc tự tạo: khai kích thước lưới trước, rồi cấu hình từng hàng hoặc từng cột. Một ô chỉ đi một hướng — không khai hàng và cột cùng lúc.</p>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field" data-tip="File level dùng làm khung: vị trí shelf và hướng trôi. Khung (cùng số lớp) quyết định độ khó và nhịp sóng nhiều nhất. Chọn khung giống level sẽ chạy thật; thêm khung bằng cách thả file .json.">
+        <label>Khung level <span class="q">?</span></label>
+        <select id="gen-template" style="min-width:220px"></select>
+      </div>
+      <button class="btn btn-ghost danger" id="tpl-delete" data-tip="Xoá khung tự tạo hoặc khung đã thả. Hai khung mẫu không xoá được.">Xoá khung</button>
+      <div class="kv" id="gen-template-info" style="padding-bottom:9px"></div>
+      <div class="flexspace"></div>
+      <div class="dropzone" id="gen-template-drop" style="padding:10px 18px" data-tip="Thả file level .json thật vào đây để dùng làm khung mới.">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+        Thả file .json vào đây để thêm khung mới
+      </div>
+    </div>
+
+    <div class="adv params-panel" style="margin-top:14px">
+      <div class="panel-title">Hoặc tự tạo khung mới — khai kích thước lưới, rồi chọn một trục</div>
+      <div class="row">
+        <div class="field" data-tip="Số cột × số hàng của khung (level-7x6 = 7 cột × 6 hàng). Lưới càng to thì càng nhiều shelf ngoài màn hình, người chơi chờ băng chuyền lâu hơn. Đặt đúng như level thật.">
+          <label>Kích thước lưới — cột × hàng <span class="q">?</span></label>
+          <div class="grid-size">
+            <input type="number" id="tpl-grid-cols" value="6" min="1" max="12">
+            <span class="x">×</span>
+            <input type="number" id="tpl-grid-rows" value="6" min="1" max="12">
+          </div>
+        </div>
+        <div class="kv" id="tpl-grid-info" style="padding-bottom:9px"></div>
+      </div>
+      <div class="axis-pick">
+        <label class="gen-opt" data-tip="Mỗi dòng bảng là một hàng, cả hàng trôi trái, phải hoặc đứng yên. Hàng trôi đưa món ngoài màn hình vào dần. Chọn cho khung trôi ngang.">
+          <input type="radio" name="tpl-axis" id="tpl-axis-h" value="h" checked>
+          <div class="box">
+            <div class="t"><span class="radio"></span> Theo hàng</div>
+            <div class="d">Trái / phải / đứng yên. Mỗi hàng tự chọn số cell, tối đa = số cột của lưới.</div>
+          </div>
+        </label>
+        <label class="gen-opt" data-tip="Mỗi dòng bảng là một cột, cả cột trôi lên, xuống hoặc đứng yên. Cột trôi đưa món ngoài màn hình vào dần. Chọn cho khung trôi dọc.">
+          <input type="radio" name="tpl-axis" id="tpl-axis-v" value="v">
+          <div class="box">
+            <div class="t"><span class="radio"></span> Theo cột</div>
+            <div class="d">Lên / xuống / đứng yên. Mỗi cột tự chọn số cell, tối đa = số hàng của lưới.</div>
+          </div>
+        </label>
+      </div>
+      <div class="row">
+        <div class="field" data-tip="Khoảng cách ngang giữa hai shelf (1 = 75px). Giãn rộng thì màn hình thấy ít shelf hơn, phải chờ lâu hơn. Để như level thật (mặc định 6).">
+          <label>Giãn cột (X) <span class="q">?</span></label>
+          <input type="number" id="tpl-spacing-x" value="6" min="1" max="20" step="0.5" style="width:80px">
+        </div>
+        <div class="field" data-tip="Khoảng cách dọc giữa hai hàng (1 = 80px). Giãn rộng thì thấy ít hàng hơn. Để như level thật (mặc định 4).">
+          <label>Giãn hàng (Y) <span class="q">?</span></label>
+          <input type="number" id="tpl-spacing-y" value="4" min="1" max="20" step="0.5" style="width:80px">
+        </div>
+        <div class="field" data-tip="Mỗi shelf chồng bao nhiêu lớp món. Nhiều lớp thì phải đào sâu hơn, slot dễ đầy hơn, sóng căng rõ hơn. Nên đặt 3–6 (kịch bản mặc định đạt trên mọi khung đã đo).">
+          <label>Số lớp <span class="q">?</span></label>
+          <input type="number" id="tpl-layers" value="3" min="1" max="8">
+        </div>
+        <div class="field" data-tip="Loại prefab shelf game nạp. Chỉ loại 3 trôi đúng như mô phỏng. Luôn để 3.">
+          <label>Loại shelf <span class="q">?</span></label>
+          <select id="tpl-celltype">
+            <option value="3">3 — NORMAL_MOVE (level thật dùng)</option>
+            <option value="0">0 — NORMAL (game không cho trôi)</option>
+            <option value="1">1 — SINGLE_MOVE (không trôi, dời posX −2)</option>
+            <option value="2">2 — SINGLE (dời posX −2)</option>
+          </select>
+        </div>
+        <button class="btn btn-ghost" id="tpl-build" data-tip="Tạo khung trống theo bảng đang khai và chọn làm khung hiện tại.">Tạo khung</button>
+      </div>
+      <div id="tpl-lane-table"></div>
+      <div class="kv" id="tpl-capacity" style="margin-top:6px"></div>
+      <div class="statusline" id="tpl-status"></div>
+    </div>
+
+    <div class="params-panel" style="margin-top:14px">
+      <div class="panel-title">Kho id và số item</div>
+      <div class="row">
+        <div class="adv field" data-tip="Id nhỏ nhất được dùng (id 0 là ô trống). Không đổi cảm giác chơi, chỉ đổi hình món. Thường để 1.">
+          <label>Kho id từ <span class="q">?</span></label>
+          <input type="number" id="tpl-id-min" value="1" min="1" max="200" style="width:90px">
+        </div>
+        <div class="field" data-tip="Id lớn nhất được dùng. Không đổi độ khó, chỉ đổi bộ hình món. Không vượt số hình goods scene có (mặc định 30).">
+          <label>đến <span class="q">?</span></label>
+          <input type="number" id="tpl-id-max" value="30" min="1" max="200" style="width:90px">
+        </div>
+        <div class="adv field" data-tip="Số loại món khác nhau trong level. Hầu như không đổi độ khó (đã đo), chủ yếu đổi độ đa dạng hình. Để trống: tool dùng nhiều loại nhất, không vượt kho id.">
+          <label>Số item <span class="q">?</span></label>
+          <input type="text" id="tpl-id-count" value="" placeholder="tự động" style="width:90px">
+        </div>
+        <div class="kv" id="tpl-id-info" style="padding-bottom:9px"></div>
+      </div>
+      <label class="adv chip-check" style="margin-top:6px" data-tip="Mỗi hàng (hoặc cột) chỉ dùng một dải id riêng, vd hàng 1 id 1–9, để mỗi hàng có bộ hình riêng. Bật thì số loại món luôn bằng cả kho. Thường để tắt; chỉ chạy với Bám pha băng chuyền.">
+        <input type="checkbox" id="tpl-idrange-on"><span class="c">Khoá dải id theo từng hàng / cột (tùy chọn)</span>
+      </label>
+      <label class="chip-check" id="tpl-idrange-share-chip" style="margin-top:6px; display:none" data-tip="Các lớp của cùng hàng/cột dùng chung dải item. Người chơi phải đào xuống lớp dưới mới gom đủ một loại, màn khó hơn. Để tắt, trừ khi dải id quá nhỏ cho số lớp.">
+        <input type="checkbox" id="tpl-idrange-share"><span class="c">Dùng chung item giữa các lớp trong cùng hàng / cột</span>
+      </label>
+      <div id="tpl-idrange-wrap" style="display:none; margin-top:8px"></div>
+      <div class="statusline" id="tpl-idrange-status"></div>
+    </div>
+
+    <div class="params-panel" style="margin-top:14px">
+      <div class="panel-title">Box order</div>
+      <div class="row">
+        <div class="field" data-tip="Mỗi box order cần mấy món cùng loại; tick nhiều ô là trộn kích cỡ. Box to khó hơn hẳn vì khay chỉ có 5 ô. Thường box 3, hoặc trộn 2+3 để mở màn nhẹ hơn.">
+          <label>Số slot mỗi box order <span class="q">?</span></label>
+          <div class="chips-wrap">
+            <label class="chip-check"><input type="checkbox" id="tpl-box-1"><span class="c">1</span></label>
+            <label class="chip-check"><input type="checkbox" id="tpl-box-2"><span class="c">2</span></label>
+            <label class="chip-check"><input type="checkbox" id="tpl-box-3" checked><span class="c">3</span></label>
+          </div>
+        </div>
+        <div class="field" data-tip="Số box order hiện cùng lúc. Ít box thì ít lựa chọn, phải đào nhiều, màn khó hẳn lên. Nên đặt theo số vị trí box của scene (2, 3 hoặc 4).">
+          <label>Số box order tối đa <span class="q">?</span></label>
+          <input type="number" id="tpl-max-boxes" value="4" min="1" step="1" style="width:90px">
+        </div>
+        <div class="field" id="tpl-warmup-field" style="display:none" data-tip="Số box đầu game buộc là box 2 (tính cả box tutorial). Giúp người chơi làm quen trước khi gặp box 3. Đặt khi trộn box (vd 2); 0 = tắt.">
+          <label>Số box 2 đầu game <span class="q">?</span></label>
+          <input type="number" id="tpl-warmup-boxes" value="0" min="0" step="1" style="width:90px">
+        </div>
+        <div class="kv" id="tpl-box-info" style="padding-bottom:9px"></div>
+      </div>
+      <div class="statusline" id="tpl-box-status"></div>
+    </div>
+  </div>
+
+  <div class="adv card">
+    <div class="step-head">
+      <div class="step-num">2</div>
+      <div>
+        <h2>Tutorial</h2>
+        <p>Bấm một shelf trên lưới (vị trí lúc bắt đầu) để làm shelf tutorial, rồi bấm từng ô ở lớp ngoài để đổi id → đặt sẵn → 0 và chọn món tay hướng dẫn chỉ vào. Ô "đặt sẵn" có item tutorial trong data nhưng vào sẵn box tutorial lúc bắt đầu. Ô 0 là lỗ: bộ sinh không lấp, nên sức chứa ở bước 1 trừ đi số ô 0 (vd 135 ô − 1 = 134 món chia hết cho box 2).</p>
+      </div>
+    </div>
+    <div class="params-panel" style="margin-bottom:12px">
+      <div class="panel-title">Tutorial</div>
+      <div class="row">
+        <label class="chip-check" data-tip="Ghi tutorial vào level: tay chỉ một món, chạm lần đầu thì tắt. Giúp người mới biết bấm vào đâu. Bật cho level đầu.">
+          <input type="checkbox" id="bo-tut-on"><span class="c">Có tutorial</span>
+        </label>
+        <div class="field" data-tip="Loại món tay chỉ. Không đổi độ khó. Để trống cho tool tự chọn.">
+          <label>Id tutorial <span class="q">?</span></label>
+          <input type="text" id="bo-tut-id" placeholder="Tự chọn" style="width:90px">
+        </div>
+        <div class="field" data-tip="Kích cỡ box tutorial. Box nhỏ thì xong box đầu nhanh hơn. Để Tự chọn.">
+          <label>Kích cỡ box tutorial <span class="q">?</span></label>
+          <select id="bo-tut-size"></select>
+        </div>
+        <div class="field" data-tip="Số món đặt sẵn trong box tutorial lúc bắt đầu (lấy từ shelf khác). Càng nhiều thì người chơi càng ít phải bấm để xong box đầu. Mặc định 0, luôn nhỏ hơn kích cỡ box.">
+          <label>Món đặt sẵn từ shelf khác <span class="q">?</span></label>
+          <input type="number" id="bo-tut-pre" value="0" min="0" step="1" style="width:70px">
+        </div>
+      </div>
+      <div class="preview-wrap" style="margin-top:10px"><div id="bo-grid"></div></div>
+      <div class="row" id="bo-tut-slots" style="margin-top:8px; align-items:flex-start"></div>
+    </div>
+    <div class="statusline" id="bo-status"></div>
+  </div>
+
+  <div class="adv card">
+    <div class="step-head">
+      <div class="step-num">3</div>
+      <div>
+        <h2>Tầm nhìn</h2>
+        <p>Một lúc người chơi chỉ thấy một phần bàn. Khai theo <b>số cell nhìn thấy cùng lúc</b> — mỗi level một khác, nên đây mới là con số thật sự quyết định chỗ nào đặt được các món cùng item để bấm được liền.</p>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field" data-tip="Số cột nhìn thấy cùng lúc. Thấy ít cột thì phải chờ băng chuyền nhiều hơn, màn căng hơn. Đặt đúng như màn hình game (mặc định 4).">
+        <label>Số cột nhìn thấy <span class="q">?</span></label>
+        <input type="number" id="vp-cols" value="4" min="1" max="30" style="width:100px">
+      </div>
+      <div class="field" data-tip="Số hàng nhìn thấy cùng lúc. Thấy ít hàng thì phải chờ lâu hơn. Đặt đúng như màn hình game; tool tự hạ về số đạt được.">
+        <label>Số hàng nhìn thấy <span class="q">?</span></label>
+        <input type="number" id="vp-rows" value="6" min="1" max="30" style="width:100px">
+      </div>
+      <div class="field" data-tip="Số shelf nhìn thấy cùng lúc (khai riêng vì khung so le). Thấy ít shelf thì khó hơn. Bấm &quot;Đo từ khung đang chọn&quot; để lấy số thật.">
+        <label>Số shelf nhìn thấy <span class="q">?</span></label>
+        <input type="number" id="vp-cells" value="24" min="1" max="400" style="width:100px">
+      </div>
+      <div class="field" data-tip="Số ô khay chờ (free slot) của scene; đầy hết là thua. Kịch bản được viết và đo cho 5 ô. Để 5 như game.">
+        <label>Số free slot <span class="q">?</span></label>
+        <input type="number" id="vp-slots" value="5" min="1" max="20" style="width:100px">
+      </div>
+      <div class="field" data-tip="Tốc độ băng chuyền lúc đầu màn. Nhanh thì món cần tìm quay tới sớm, chờ ít hơn. Để 50 như game hiện tại.">
+        <label>Tốc độ shelf <span class="q">?</span></label>
+        <input type="number" id="vp-speed" value="50" min="1" step="1" style="width:100px">
+      </div>
+      <div class="field" data-tip="Băng chuyền nhanh dần tới cuối màn, cuối màn nhanh gấp bấy nhiêu lần đầu màn. Cao thì cuối màn dồn dập hơn. Để 5 như game hiện tại.">
+        <label>Hệ số tăng tốc cuối màn <span class="q">?</span></label>
+        <input type="number" id="vp-speedmul" value="5" min="1" step="0.5" style="width:100px">
+      </div>
+      <button class="btn btn-ghost" id="vp-measure" data-tip="Đo số hàng, cột, shelf thật sự nhìn thấy trên khung đang chọn rồi điền vào ba ô bên trái.">Đo từ khung đang chọn</button>
+    </div>
+    <div class="kv" id="vp-info" style="margin-top:4px"></div>
+    <div class="statusline" id="vp-status"></div>
+
+    <div class="preview-wrap">
+      <div id="vp-preview"></div>
+      <div class="phase-row">
+        <span class="kv" data-tip="Kéo để xem băng chuyền trôi qua khung nhìn: chỗ nào trống, shelf nào không bao giờ hiện. Chỉ để xem, không ghi vào level.">Pha băng chuyền <span class="q">?</span></span>
+        <input type="range" id="vp-phase" min="0" max="71" value="0" step="1">
+        <span class="kv mono" id="vp-phase-info"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step-head">
+      <div class="step-num">4</div>
+      <div>
+        <h2>Xếp đồ</h2>
+        <p>Số item lấy từ dải id ở bước 1, chỗ nhìn thấy lấy từ bước 3. Chọn cách xếp rồi chỉnh tham số của riêng cách đó.</p>
+      </div>
+    </div>
+    <div class="gen-grid">
+      <label class="gen-opt" data-tip="Xếp đủ một box cùng loại cạnh nhau trên một lớp, rải quanh vòng băng chuyền để lúc nào cũng có bộ trên màn. Người chơi ít phải đào bừa, kịch bản bám tốt nhất. Nên dùng cách này.">
+        <input type="radio" name="genver" value="v3" checked>
+        <div class="box">
+          <div class="t"><span class="radio"></span> Bám pha băng chuyền <span class="tag blue">Khuyên dùng · 99,0%</span></div>
+          <div class="d" id="gen-v3-desc"></div>
+        </div>
+      </label>
+      <label class="gen-opt" data-tip="Rải cặp cùng loại theo lớp và dải hàng, không tính tới băng chuyền. Người chơi chờ lâu hơn, kịch bản bám kém hơn. Chỉ dùng khi khung không nhận Bám pha.">
+          <input type="radio" name="genver" value="spread">
+        <div class="box">
+          <div class="t"><span class="radio"></span> <span id="gen-v1-name">Rải theo dải hàng</span> <span class="tag green">Dự phòng · 88,8%</span></div>
+          <div class="d">Nhận mọi khung kể cả trộn trục. Dùng khi cách trên báo không nhận khung.</div>
+        </div>
+      </label>
+      <label class="adv gen-opt" data-tip="Mỗi seed tạo một board bằng mỗi cách rồi chấm chung một bảng, để tự so hai cách trên khung của bạn.">
+        <input type="radio" name="genver" value="both">
+        <div class="box">
+          <div class="t"><span class="radio"></span> So sánh cả hai</div>
+          <div class="d">Chạy hai cách trên cùng khung, nhìn bảng hạng để tự chọn.</div>
+        </div>
+      </label>
+    </div>
+    <div class="params-panel" id="gen-params-v1" style="display:none">
+      <div class="panel-title">Tham số cách "Rải theo dải hàng"</div>
+      <div class="row">
+        <div class="adv field" data-tip="Mỗi loại có ít nhất bấy nhiêu món, phải là bội của kích cỡ box. Nhiều món mỗi loại thì ít loại hơn, dễ gom hơn. Mặc định 9 (3 box 3 món).">
+          <label>Món mỗi item (tối thiểu) <span class="q">?</span></label>
+          <input type="number" id="v1-copies" value="9" min="3" step="3">
+        </div>
+        <div class="adv field" data-tip="Tỉ lệ shelf có cặp món cùng loại ở từng lớp, lớp ngoài trước (0..1). Gần như không đổi độ khó; riêng 0 với box 3 làm khung nhỏ khó hơn rõ. Nên khoảng 0.7 ở lớp ngoài.">
+          <label>Tỉ lệ cặp theo lớp <span class="q">?</span></label>
+          <input type="text" id="v1-aab" value="0.7,0.5,0.4" style="width:130px">
+        </div>
+        <div class="field" data-tip="Seed đầu tiên; cùng tham số + cùng seed = cùng board. Không đổi độ khó trung bình. Đổi khi muốn cách xếp khác.">
+          <label>Seed bắt đầu <span class="q">?</span></label>
+          <input type="number" id="v1-seed" value="2026">
+        </div>
+        <div class="kv" id="v1-derived" style="padding-bottom:9px"></div>
+      </div>
+    </div>
+
+    <div class="params-panel" id="gen-params-v3" style="display:none">
+      <div class="panel-title">Tham số cách "Bám pha băng chuyền"</div>
+      <div class="row">
+        <div class="field" data-tip="Số lớp riêng của từng băng chuyền, vd 3,3,2,2. Băng chuyền nhiều lớp thì khó đào hơn. Để trống để lấy số lớp của khung.">
+          <label>Số lớp mỗi băng chuyền <span class="q">?</span></label>
+          <input type="text" id="v3-depth" value="" placeholder="theo khung" style="width:120px">
+        </div>
+        <div class="adv field" data-tip="Tỉ lệ shelf có cặp món cùng loại ở từng lớp, lớp ngoài trước (0..1). Gần như không đổi độ khó (đã đo); riêng 0 với box 3 làm khung nhỏ khó hơn rõ. Để mặc định 0.7,0.5,0.4.">
+          <label>Tỉ lệ cặp theo lớp <span class="q">?</span></label>
+          <input type="text" id="v3-aab" value="0.7,0.5,0.4" style="width:130px">
+        </div>
+        <div class="field" id="v3-layer-box-field" style="display:none" data-tip="Kích cỡ box của từng lớp khi trộn box 2 và 3, lớp ngoài trước. Box 2 ở lớp ngoài cho mở màn nhẹ. Thường 2 ở lớp ngoài, 3 ở lớp trong.">
+          <label>Box theo lớp <span class="q">?</span></label>
+          <input type="text" id="v3-layer-box" placeholder="3,2,2" style="width:130px">
+        </div>
+        <div class="adv field" data-tip="Mức chênh số box giữa các loại: 0 là chia đều, cao là vài loại xuất hiện rất nhiều. Chủ yếu đổi độ đa dạng. Để 0.6.">
+          <label>Độ lệch item <span class="q">?</span></label>
+          <input type="number" id="v3-alpha" value="0.6" min="0" step="0.1">
+        </div>
+        <div class="adv field" data-tip="Mỗi loại có ít nhất bao nhiêu box. Gần như không đổi độ khó (đã đo). Để 3; hạ khi khung nhỏ không đủ chỗ.">
+          <label>Box/item tối thiểu <span class="q">?</span></label>
+          <input type="number" id="v3-min" value="3" min="1" max="12">
+        </div>
+        <div class="adv field" data-tip="Mỗi loại có nhiều nhất bao nhiêu box. Gần như không đổi độ khó; thấp thì cần nhiều loại hơn. Để 4.">
+          <label>Box/item tối đa <span class="q">?</span></label>
+          <input type="number" id="v3-max" value="4" min="1">
+        </div>
+        <div class="adv field" data-tip="Tự quy định mỗi lớp có bao nhiêu loại, vd 12,10,8. Ít loại ở lớp ngoài thì mở màn dễ gom hơn. Để trống cho tool tự chia.">
+          <label>Chia item theo lớp <span class="q">?</span></label>
+          <input type="text" id="v3-palette" placeholder="tự chia" style="width:110px">
+        </div>
+        <div class="field" data-tip="Seed đầu tiên; cùng tham số + cùng seed = cùng board. Không đổi độ khó trung bình. Đổi khi muốn cách xếp khác.">
+          <label>Seed bắt đầu <span class="q">?</span></label>
+          <input type="number" id="v3-seed" value="1">
+        </div>
+      </div>
+      <div class="statusline" id="v3-feasible"></div>
+    </div>
+    <div class="adv params-panel" style="margin-top:12px" data-tip="Khoét thêm ô trống theo % từng lớp sau khi xếp (bỏ trọn bộ nên vẫn đúng luật). Nhiều ô trống thì board thoáng, ít món hơn. Mặc định không khoét.">
+      <div class="panel-title">Ô trống theo lớp</div>
+      <div class="row" id="bo-empty"></div>
+      <div class="statusline" id="bo-empty-status"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step-head">
+      <div class="step-num">5</div>
+      <div>
+        <h2>Tạo level theo kịch bản</h2>
+        <p>Chọn một kịch bản. Tool sinh board, nắn theo từng pha của kịch bản, cho máy chơi thử qua màn hình (tầm nhìn ở bước 3, phải chờ băng chuyền như người thật) với cả hai kiểu người chơi, lặp tới khi data bám kịch bản nhất rồi cho tải level.</p>
+      </div>
+    </div>
+    <div class="adv params-panel" style="margin-bottom:12px">
+      <div class="panel-title">Mở màn dễ</div>
+      <div class="row">
+        <div class="field" data-tip="Số box đầu có đủ món nằm sẵn ở lớp ngoài, trong màn hình: người chơi chỉ bấm, không phải đào. Nhiều thì mở màn nhẹ nhàng hơn. Mặc định 4; 0 = tắt.">
+          <label>Box mở màn miễn phí <span class="q">?</span></label>
+          <input type="number" id="ez-boxes" value="4" min="0" max="12" style="width:90px">
+        </div>
+        <label class="kv" data-tip="Ghi luôn các box mở màn đó vào level để game giao đúng những box này trước director. Bảo đảm mở màn dễ trong game thật. Nên bật."><input type="checkbox" id="ez-opening" checked> Ghi box mở màn định sẵn</label>
+        <div class="field" data-tip="Đầu màn cần giữ êm tới bao nhiêu % số món đã nhặt (tool chấm theo lát 10%). Dài thì người chơi có thời gian làm quen. Mặc định 10; 0 = tắt.">
+          <label>Giữ êm tới (%) <span class="q">?</span></label>
+          <input type="number" id="ez-progress" value="10" min="0" max="100" step="10" style="width:90px">
+        </div>
+        <div class="field" data-tip="Trong đoạn đầu màn trên, khay không được đầy quá số ô này; board vượt trần bị xếp sau. Thấp thì mở màn chắc chắn êm. Để 2; 5 = tắt.">
+          <label>Trần độ đầy khay <span class="q">?</span></label>
+          <input type="number" id="ez-ceiling" value="2" min="0" max="5" style="width:90px">
+        </div>
+      </div>
+      <div class="kv" id="ez-note" style="margin-top:4px"></div>
+    </div>
+    <div class="row">
+      <div class="field" data-tip="Kịch bản cảm xúc mà level phải bám, được ghi kèm vào level. multi_waves (mặc định): 3 sóng khó dần, người chơi cẩn thận thắng, người hấp tấp có thể thua. Thường để multi_waves; sửa ở thẻ Kịch bản.">
+        <label>Kịch bản cần nhắm <span class="q">?</span></label>
+        <select id="target-scenario"></select>
+      </div>
+      <div class="adv field" data-tip="Mỗi vòng tạo bao nhiêu board để chọn board bám kịch bản nhất. Không đổi độ khó, chỉ đổi khả năng tìm được board tốt và thời gian chạy. Để 5.">
+        <label>Số board <span class="q">?</span></label>
+        <input type="number" id="gen-sweep" value="5" min="1" max="30">
+      </div>
+      <div class="adv field" style="flex:1; min-width:280px" data-tip="Các seed máy chơi thử (mỗi seed là một lượt chơi). Nhiều seed thì kết quả ổn định hơn nhưng chạy lâu hơn. Để mặc định 30 seed.">
+        <label>Dãy seed chạy thử <span class="q">?</span></label>
+        <input type="text" id="gen-seeds" style="width:100%">
+      </div>
+    </div>
+    <div class="statusline" id="target-warn" style="display:none"></div>
+    <div id="target-check" class="params-panel" style="margin-top:10px; padding:10px 14px"></div>
+    <div id="target-check-probe" class="statusline" style="display:none"></div>
+    <div class="runbar">
+      <button class="btn btn-primary" id="target-run" data-tip="Sinh board, nắn theo kịch bản, cho máy chơi thử cả Cẩn thận lẫn Hấp tấp, lặp tối đa 8 vòng tới khi đạt. Có thể mất vài phút."><span class="spin"></span>Tạo level</button>
+      <button class="btn btn-ghost" id="target-more" disabled data-tip="Tạo thêm một bản với đúng input đang đặt, chỉ đổi seed board để ra cách xếp khác. Các bản cũ vẫn giữ để so.">Tạo bản khác (cùng input)</button>
+      <button class="btn btn-ghost" id="target-cancel" disabled>Dừng</button>
+      <div class="progress-zone" id="target-progress-wrap">
+        <div class="progress"><div id="target-progress"></div></div>
+      </div>
+    </div>
+    <div class="statusline" id="target-status"></div>
+    <div id="target-versions" class="row" style="gap:6px; margin-top:10px"></div>
+    <div id="target-results"></div>
+    <details class="adv params-panel" style="margin-top:16px">
+      <summary style="cursor:pointer; font-weight:600">Nâng cao: chấm nhiều kịch bản cùng lúc</summary>
+      <p class="kv" style="margin:8px 0">Tạo một lô board rồi chấm với mọi kịch bản đang chọn, xếp hạng ở bảng bên dưới. Dùng để so khung hoặc tham số, không dùng để ra data cuối: data tốt nhất là data nhắm đúng một kịch bản (nút Tạo level ở trên).</p>
+      <div class="row">
+      <div class="field" data-tip="Cẩn thận: chỉ nhặt món đang cần, chịu chờ băng chuyền, giống người thật. Hấp tấp: hết kiên nhẫn là đào bừa, dùng để thử độ bền của board.">
+        <label>Kiểu người chơi <span class="q">?</span></label>
+        <select id="gen-player"><option value="patient">Cẩn thận — giống người thật</option><option value="greedy">Hấp tấp — để thử độ bền</option></select>
+      </div>
+      </div>
+    <h3 data-tip="Các kịch bản đem chấm. Chấm tím = phải thắng, chấm cam = phải thua. Sửa ở thẻ Kịch bản.">Kịch bản đem chạy thử <span class="q">?</span></h3>
+    <div id="gen-scenario-picks" class="chips-wrap"></div>
+    <div class="runbar">
+      <button class="btn btn-primary" id="gen-run" data-tip="Tạo mọi board rồi chơi thử và chấm với các kịch bản đã chọn. Mất 1–3 phút."><span class="spin"></span>Tạo board &amp; chấm điểm</button>
+      <button class="btn btn-ghost" id="gen-reroll" disabled data-tip="Giữ nguyên input, chỉ đổi seed sang lô tiếp theo rồi tạo và chấm lại.">Tạo lô khác (cùng input)</button>
+      <button class="btn btn-ghost" id="gen-quick" data-tip="Chạy 1 board × 1 kịch bản × 1 seed để xem nhanh thời gian chờ thật trước khi chạy đủ.">Thử nhanh 1 board</button>
+      <button class="btn btn-ghost" id="gen-cancel" disabled>Dừng</button>
+      <div class="progress-zone" id="gen-progress-wrap">
+        <div class="progress"><div id="gen-progress"></div></div>
+      </div>
+    </div>
+    <div class="statusline" id="gen-status"></div>
+    </details>
+  </div>
+
+  <div class="adv card" id="gen-results-card" style="display:none">
+    <div class="step-head">
+      <div class="step-num">6</div>
+      <div>
+        <h2>Kết quả chấm nhiều kịch bản</h2>
+        <p>Của mục Nâng cao ở bước 5. Board tốt nhất nằm trên cùng — ưu tiên còn đủ item dễ/khó và đúng nhịp kịch bản, không chỉ thắng/thua. Bấm dòng để xem và tải file.</p>
+      </div>
+      <div class="flexspace"></div>
+      <button class="btn btn-primary" id="gen-reroll-2" data-tip="Lô này không đạt? Bấm để tạo lô khác với đúng input đang đặt, chỉ đổi seed.">Tạo lô khác (cùng input)</button>
+    </div>
+    <div class="statusline" id="gen-reroll-note"></div>
+    <div id="gen-ranking" style="overflow-x:auto"></div>
+    <div id="gen-detail" style="margin-top:18px"></div>
+  </div>
+</section>
+
+<!-- ============ THẺ: KIỂM TRA LEVEL ============ -->
+<section class="tab" id="tab-test">
+  <div class="card">
+    <div class="step-head">
+      <div class="step-num">1</div>
+      <div>
+        <h2>Chọn level cần kiểm tra</h2>
+        <p>Tool phân tích cách xếp món (cụm cùng item theo từng lớp) và soát luật "số món mỗi item là bội của ít nhất một kích cỡ box" (trường boxSizes trong file, file cũ ghi boxSize, thiếu = 3) trước khi chơi thử. Chế độ nhìn qua màn hình dùng tầm nhìn ghi trong file (trường viewport, tool ghi lúc tạo level); file không có thì dùng bước 3 của thẻ Tạo level.</p>
+      </div>
+    </div>
+    <div class="dropzone" id="test-drop" data-tip="Thả file level .json bất kỳ vào đây (từ tool của team hoặc file vừa tải ở thẻ Tạo level).">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      Thả file level .json vào đây
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="field" data-tip="Mở nhanh một trong hai level mẫu có sẵn.">
+        <label>Level có sẵn <span class="q">?</span></label>
+        <select id="test-embedded" style="min-width:200px"></select>
+      </div>
+      <button class="btn btn-ghost" id="test-load-embedded">Dùng level này</button>
+      <div class="kv" id="test-level-info" style="padding-bottom:9px"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="field" style="min-width:280px" data-tip="Box tutorial và món đặt sẵn, dạng shelf:ô/kích cỡ, các box cách nhau dấu chấm phẩy (vd 7:0/2; 3:1,3:2). Món đặt sẵn giúp xong box đầu nhanh. Để trống nếu level không có tutorial.">
+        <label>Box tutorial <span class="q">?</span></label>
+        <input type="text" id="test-tutorial" placeholder="vd: 7:0   hoặc   7:0/2; 3:1,3:2" style="width:100%">
+      </div>
+      <div class="kv" id="test-tutorial-info" style="padding-bottom:9px"></div>
+      <div class="field" data-tip="Số box đầu game buộc là box 2 (tính cả box tutorial). Giúp làm quen trước khi gặp box 3. 0 = tắt; chỉ có tác dụng khi level trộn box.">
+        <label>Số box 2 đầu game <span class="q">?</span></label>
+        <input type="number" id="test-warmup-boxes" value="0" min="0" step="1" style="width:90px">
+      </div>
+      <div class="field" style="min-width:220px" data-tip="Các box mở màn định sẵn, dạng id/kích cỡ, vd 11/3, 25/2. Giao trước director nên mở màn dễ. Để trống = không có.">
+        <label>Box mở màn định sẵn <span class="q">?</span></label>
+        <input type="text" id="test-opening" placeholder="vd: 11/3, 25/2" style="width:100%">
+        <div class="kv" id="test-opening-info"></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:8px; align-items:center">
+      <button class="btn btn-ghost" id="test-download" disabled data-tip="Tải file level đang kiểm tra, gồm mọi chỉnh sửa. Khoá khi board còn lỗi.">Tải file đã sửa</button>
+    </div>
+    <div class="params-panel" id="test-editor" style="margin-top:10px; display:none"></div>
+    <div id="test-analyze" style="margin-top:14px"></div>
+  </div>
+  <div class="card">
+    <div class="step-head">
+      <div class="step-num">2</div>
+      <div>
+        <h2>Chơi thử tự động</h2>
+        <p>Máy chơi level này với toàn bộ kịch bản đã chọn, mỗi kịch bản chạy một seed gốc cộng thêm dãy seed phụ.</p>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field" style="flex:1; min-width:280px" data-tip="Các seed máy chơi thử. Nhiều seed thì kết quả ổn định hơn. Để mặc định 30 seed.">
+        <label>Dãy seed chạy thử <span class="q">?</span></label>
+        <input type="text" id="test-seeds" style="width:100%">
+      </div>
+      <div class="field" data-tip="Cẩn thận: chơi giống người thật. Hấp tấp: đào bừa khi hết kiên nhẫn, để thử độ bền.">
+        <label>Kiểu người chơi <span class="q">?</span></label>
+        <select id="test-player"><option value="patient">Cẩn thận — giống người thật</option><option value="greedy">Hấp tấp — để thử độ bền</option></select>
+      </div>
+    </div>
+    <h3>Kịch bản đem chạy thử</h3>
+    <div id="test-scenario-picks" class="chips-wrap"></div>
+    <div class="runbar">
+      <button class="btn btn-primary" id="test-run" disabled><span class="spin"></span>Chơi thử &amp; chấm điểm</button>
+      <button class="btn btn-ghost" id="test-cancel" disabled>Dừng</button>
+      <div class="progress-zone" id="test-progress-wrap">
+        <div class="progress"><div id="test-progress"></div></div>
+      </div>
+    </div>
+    <div class="statusline" id="test-status"></div>
+  </div>
+  <div class="card" id="test-results-card" style="display:none">
+    <div class="step-head">
+      <div class="step-num" style="background:linear-gradient(135deg,#0e9373,#0aa98b)">★</div>
+      <div><h2>Kết quả</h2><p>Đối chiếu với tiêu chí chấp nhận trong tài liệu kiểm thử.</p></div>
+    </div>
+    <div id="test-results"></div>
+  </div>
+</section>
+
+<!-- ============ THẺ: KỊCH BẢN ============ -->
+<section class="tab" id="tab-scenarios">
+  <div class="card">
+    <div class="step-head">
+      <div class="step-num">✎</div>
+      <div>
+        <h2>Quản lý kịch bản</h2>
+        <p>Kịch bản mẫu là data riêng của tool, nằm trong <code>tools/src/scenarios/</code> (không đọc từ <code>assets/</code> lúc chạy). Nội dung được kiểm tra bằng đúng hàm <code>parseScenarioConfig</code> của game. Kịch bản thêm mới và mọi chỉnh sửa đều được lưu ngay trong trình duyệt.</p>
+      </div>
+    </div>
+    <div class="dropzone" id="scenario-drop" data-tip="Thả file kịch bản .json vào đây; trùng tên thì thay nội dung cũ.">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      Thả file kịch bản .json vào đây
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn btn-ghost" id="scenario-add" data-tip="Tạo kịch bản mới từ mẫu ba giai đoạn: mở màn nhẹ, giữa màn dồn nhịp, cuối màn thả lỏng.">+ Thêm kịch bản mới</button>
+      <button class="btn btn-ghost" id="scenario-reset" data-tip="Đưa các kịch bản mẫu về nội dung gốc; kịch bản thêm ngoài giữ nguyên.">Khôi phục kịch bản mẫu</button>
+      <button class="btn btn-ghost" id="scenario-export" data-tip="Tải các kịch bản đang bật thành file .json rời.">Xuất kịch bản đang bật</button>
+    </div>
+    <div class="row" style="margin-top:10px; align-items:flex-end">
+      <div class="field" style="flex:1; min-width:280px" data-tip="Khai kịch bản bằng đường cong độ khó: các cặp mức/đến%, mức 0 êm · 1 thả lỏng · 2 nhẹ · 3 sóng vừa · 4 sóng mạnh · 5 cho thua. Tool dịch thành các pha (band slot, tự cứu). Không có mức 5 thì người chơi cẩn thận phải thắng (carefulWin 0.9).">
+        <label>Đường cong độ khó <span class="q">?</span></label>
+        <input type="text" id="curve-text" value="0/10, 2/25, 0/35, 4/55, 0/65, 4/88, 1/100" style="width:100%">
+      </div>
+      <button class="btn btn-ghost" id="curve-add" data-tip="Tạo kịch bản mới từ đường cong bên cạnh.">+ Tạo từ đường cong</button>
+    </div>
+    <div class="statusline" id="curve-status"></div>
+  </div>
+  <div id="scenario-list"></div>
+</section>
+
+<!-- ============ THẺ: CODE GAME ============ -->
+<section class="tab" id="tab-code">
+  <div class="card">
+    <div class="step-head">
+      <div class="step-num">⇅</div>
+      <div>
+        <h2>Code đang dùng để mô phỏng</h2>
+        <p>Tool mô phỏng bằng đúng phần code ra quyết định của game. Khi code game thay đổi, thả file <code>.ts</code> mới vào — tool dịch TypeScript ngay trong trình duyệt và chạy thử nhanh trước khi nhận.</p>
+      </div>
+    </div>
+    <table class="modtable">
+      <thead><tr><th>Module</th><th>Bản đang dùng</th><th></th></tr></thead>
+      <tbody id="module-table"></tbody>
+    </table>
+    <div class="dropzone" id="code-drop" style="margin-top:14px" data-tip="Thả CostRiskEvaluator.ts, ScenarioSteering.ts, ScenarioTypes.ts, SeededRandom.ts để tool chạy theo code game mới. Lần đầu cần mạng để tải trình dịch TypeScript.">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+      Thả file .ts (CostRiskEvaluator / ScenarioSteering / ScenarioTypes / SeededRandom) vào đây
+    </div>
+    <div class="statusline" id="code-status"></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Ghi chú</h3>
+    <ul class="notes">
+      <li>Sau khi thay code, tool tự chạy thử nhanh một lượt mô phỏng — nếu code mới làm mô phỏng gãy, tool hoàn tác ngay về bản cũ.</li>
+      <li>Board do cách "Rải theo dải hàng" tạo ra giống hệt nhau trên mọi trình duyệt. Với cách "Bám pha băng chuyền", nên dùng Chrome hoặc Edge để kết quả trùng với bộ công cụ dòng lệnh.</li>
+      <li>Kết quả chạy nhiều seed là chỉ báo độ ổn định. Bản ad thật chỉ chạy một seed cố định ghi trong config.</li>
+      <li>Phần mô phỏng của tool đã được đối chiếu 16/16 với bộ công cụ <code>sim-verify/</code>: cùng seed cho ra cùng board và cùng kết quả từng dòng.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<div id="tooltip"></div>
+
+<script type="application/json" id="data-scenarios">__SCENARIOS__</script>
+<script type="application/json" id="data-templates">__TEMPLATES__</script>
+<script id="engine-js">__ENGINE__</script>
+<script id="ui-js">__UI__</script>
+</body>
+</html>

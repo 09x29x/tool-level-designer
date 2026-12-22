@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "name": "impossible_lose",
+  "seed": 30003,
+  "rescueTriggerAt": 4,
+  "rescueBudget": 0,
+  "allowLose": true,
+  "pushTarget": "projected",
+  "phases": [
+    { "until": 0.3, "slotBand": [1, 3], "rescue": "auto" },
+    { "until": 1.0, "slotBand": [5, 5], "rescue": "off" }
+  ]
+}

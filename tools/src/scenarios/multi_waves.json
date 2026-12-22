@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "name": "multi_waves",
+  "seed": 24680,
+  "rescueTriggerAt": 4,
+  "rescueBudget": -1,
+  "allowLose": false,
+  "pushTarget": "projected",
+  "carefulWin": 0.9,
+  "phases": [
+    { "until": 0.10, "slotBand": [0, 1], "rescue": "off" },
+    { "until": 0.25, "slotBand": [2, 3], "rescue": "off" },
+    { "until": 0.35, "slotBand": [0, 1], "rescue": "auto" },
+    { "until": 0.55, "slotBand": [3, 4], "rescue": "off" },
+    { "until": 0.65, "slotBand": [0, 1], "rescue": "auto" },
+    { "until": 0.88, "slotBand": [3, 4], "rescue": "off" },
+    { "until": 1.00, "slotBand": [0, 2], "rescue": "auto" }
+  ]
+}

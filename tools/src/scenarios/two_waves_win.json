@@ -1,0 +1,16 @@
+{
+  "enabled": true,
+  "name": "two_waves_win",
+  "seed": 12345,
+  "rescueTriggerAt": 4,
+  "rescueBudget": 2,
+  "allowLose": false,
+  "pushTarget": "projected",
+  "phases": [
+    { "until": 0.15, "slotBand": [0, 0], "rescue": "off" },
+    { "until": 0.35, "slotBand": [3, 4], "rescue": "auto" },
+    { "until": 0.50, "slotBand": [1, 1], "rescue": "off" },
+    { "until": 0.80, "slotBand": [4, 4], "rescue": "off" },
+    { "until": 1.0, "slotBand": [1, 2], "rescue": "auto" }
+  ]
+}

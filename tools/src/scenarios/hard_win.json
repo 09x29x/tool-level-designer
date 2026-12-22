@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "name": "hard_win",
+  "seed": 20002,
+  "rescueTriggerAt": 4,
+  "rescueBudget": 1,
+  "allowLose": false,
+  "pushTarget": "projected",
+  "phases": [
+    { "until": 0.15, "slotBand": [0, 2], "rescue": "off" },
+    { "until": 0.4, "slotBand": [2, 3], "rescue": "off" },
+    { "until": 0.65, "slotBand": [3, 4], "rescue": "off" },
+    { "until": 1.0, "slotBand": [0, 2], "rescue": "auto" }
+  ]
+}

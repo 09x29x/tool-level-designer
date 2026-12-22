@@ -1,0 +1,15 @@
+{
+  "enabled": true,
+  "name": "two_waves_lose",
+  "seed": 30003,
+  "rescueTriggerAt": 4,
+  "rescueBudget": 0,
+  "allowLose": false,
+  "pushTarget": "projected",
+  "phases": [
+    { "until": 0.1, "slotBand": [0, 0], "rescue": "off" },
+    { "until": 0.3, "slotBand": [3, 4], "rescue": "off" },
+    { "until": 0.5, "slotBand": [1, 1], "rescue": "off" },
+    { "until": 1.0, "slotBand": [5, 5], "rescue": "off", "allowLose": true }
+  ]
+}
